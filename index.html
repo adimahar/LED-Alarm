@@ -1,0 +1,545 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LED Alarm Motion Sensor for Security at Night</title>
+<meta name="description" content="LED alarm motion sensor for security at night. Course project: an Arduino UNO motion alarm that is armed and disarmed from a Java Swing app over USB serial. Demo video, wiring, source code and run instructions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='%23c7282b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top"><i aria-hidden="true"></i><span>LED Alarm Motion Sensor</span></a>
+    <nav aria-label="Sections">
+      <ul>
+        <li><a href="#try">Try it</a></li>
+        <li><a href="#hardware">Hardware</a></li>
+        <li><a href="#code">Code</a></li>
+        <li><a href="#protocol">Protocol</a></li>
+        <li><a href="#testing">Testing</a></li>
+        <li><a href="#run">Run it</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div class="hero" id="top">
+    <div class="wrap">
+      <div>
+        <h1>LED alarm motion sensor for security at night</h1>
+        <p class="lede">An alarm you arm from your computer. An Arduino UNO watches a motion sensor and flashes an LED when someone moves. A Java desktop app arms and disarms it over a USB cable.</p>
+        <div class="btns">
+          <a class="btn primary" href="#try">Try the alarm in your browser</a>
+          <a class="btn ghost" href="code/burglar-alarm-project.zip" download>Download the project</a>
+        </div>
+        <ul class="tags">
+          <li>Arduino UNO R3</li>
+          <li>PIR motion sensor</li>
+          <li>Java Swing</li>
+          <li>jSerialComm</li>
+        </ul>
+      </div>
+      <div>
+        <div class="phone">
+          <video controls playsinline preload="metadata" poster="media/poster.jpg" aria-describedby="vidcap">
+            <source src="media/demo.mp4" type="video/mp4">
+            Your browser can't play this video. <a href="media/demo.mp4">Download it instead.</a>
+          </video>
+        </div>
+        <p class="cap" id="vidcap">Demo recording from the lab: the Java app on the laptop and the Arduino on the bench. Under 25 seconds, with sound.</p>
+      </div>
+    </div>
+  </div>
+
+  <section class="tint" id="overview">
+    <div class="wrap">
+      <h2>How it works</h2>
+      <p class="intro">The Arduino makes every alarm decision. The Java app is only a remote control and a display, so the alarm keeps working if the app is closed.</p>
+      <div class="cols">
+        <div>
+          <h3>Disarmed</h3>
+          <p>The sensor is ignored and the LED stays off. This is the state after power-up. Pressing ARM moves the board to armed.</p>
+        </div>
+        <div>
+          <h3>Armed</h3>
+          <p>The Arduino reads the motion sensor on pin 2. As soon as it sees movement, it switches to alarm.</p>
+        </div>
+        <div>
+          <h3>Alarm</h3>
+          <p>The LED on pin 7 blinks fast, about every 150 ms. It keeps blinking until the Java app sends DISARM.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="try">
+    <div class="wrap">
+      <h2>Try the alarm</h2>
+      <p class="intro">This is a simulation that follows the same rules as the Arduino sketch and prints the same serial messages. Arm it, wave at the sensor, then disarm it.</p>
+      <div class="sim">
+        <div class="panel">
+          <div class="lamp">
+            <div class="led" id="led" role="img" aria-label="LED on pin 7"></div>
+            <div>
+              <span class="badge DISARMED" id="state" aria-live="polite">DISARMED</span>
+              <p class="sensor" id="sensor">Motion sensor: quiet</p>
+            </div>
+          </div>
+          <div class="row">
+            <button type="button" data-cmd="ARM">ARM</button>
+            <button type="button" data-cmd="DISARM">DISARM</button>
+            <button type="button" data-cmd="TEST">Test LED</button>
+          </div>
+          <div class="row">
+            <button type="button" class="motion" id="wave">Wave at the sensor</button>
+          </div>
+          <form id="cmdform" autocomplete="off">
+            <label for="cmdin" class="skip">Send a command</label>
+            <input id="cmdin" placeholder="Type any command" maxlength="15">
+            <button type="submit">Send</button>
+          </form>
+          <p class="hint">Try a wrong command to see the error reply. The real board also repeats its state once a second.</p>
+        </div>
+        <div class="serial" id="serial" role="log" aria-label="Serial messages"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="tint" id="hardware">
+    <div class="wrap">
+      <h2>Hardware</h2>
+      <p class="intro">Two sensors and indicators on one board, all taken from the lab inventory. Each module's V pin goes to 5V and its G pin goes to GND.</p>
+      <div class="hw">
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Part</th><th>Code</th><th>Signal pin</th></tr></thead>
+            <tbody>
+              <tr><td>Arduino UNO R3 board</td><td>KS0001</td><td>None</td></tr>
+              <tr><td>PIR motion sensor</td><td>KS0052</td><td>D2</td></tr>
+              <tr><td>LED module</td><td>KS0016</td><td>D7</td></tr>
+              <tr><td>Jumper wires and USB cable</td><td>None</td><td>None</td></tr>
+            </tbody>
+          </table>
+          <p class="intro" style="margin-top:18px">A Wokwi version of the same circuit is in <a href="wokwi/diagram.json" download>wokwi/diagram.json</a>. Paste it into a Wokwi project to run the circuit online.</p>
+        </div>
+        <figure>
+          <svg viewBox="0 0 640 270" role="img" aria-labelledby="wt wd">
+            <title id="wt">Wiring diagram</title>
+            <desc id="wd">The UNO's 5V pin goes to the V pins of the PIR sensor and the LED module. GND goes to both G pins. Pin D2 goes to the PIR signal pin and pin D7 to the LED signal pin.</desc>
+            <rect x="20" y="20" width="200" height="230" rx="10" fill="#e3e9ee" stroke="#17202b" stroke-width="2"/>
+            <text x="34" y="48" font-family="Bricolage Grotesque, sans-serif" font-weight="700" font-size="17" fill="#17202b">Arduino UNO</text>
+            <g font-family="IBM Plex Mono, monospace" font-size="14" fill="#17202b" text-anchor="end">
+              <text x="206" y="65">5V</text><text x="206" y="105">GND</text><text x="206" y="155">D2</text><text x="206" y="205">D7</text>
+            </g>
+            <rect x="440" y="20" width="180" height="100" rx="8" fill="#fff" stroke="#17202b" stroke-width="2"/>
+            <rect x="440" y="140" width="180" height="100" rx="8" fill="#fff" stroke="#17202b" stroke-width="2"/>
+            <g font-family="Bricolage Grotesque, sans-serif" font-weight="700" font-size="15" fill="#17202b">
+              <text x="520" y="40">PIR sensor</text><text x="520" y="160">LED module</text>
+            </g>
+            <g font-family="IBM Plex Mono, monospace" font-size="13" fill="#566475">
+              <text x="450" y="50">V</text><text x="450" y="75">G</text><text x="450" y="100">S</text>
+              <text x="450" y="170">V</text><text x="450" y="195">G</text><text x="450" y="220">S</text>
+            </g>
+            <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M220 60 H300 V45 H440 M300 60 V165 H440" stroke="#c7282b"/>
+              <path d="M220 100 H330 V70 H440 M330 100 V190 H440" stroke="#17202b"/>
+              <path d="M220 150 H360 V95 H440" stroke="#2764c4"/>
+              <path d="M220 200 H395 V215 H440" stroke="#1f7a5a"/>
+            </g>
+            <circle cx="300" cy="60" r="4.5" fill="#c7282b"/><circle cx="330" cy="100" r="4.5" fill="#17202b"/>
+          </svg>
+          <figcaption>Red: 5V. Black: GND. Blue: motion signal on D2. Green: LED signal on D7.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="code">
+    <div class="wrap">
+      <h2>The code</h2>
+      <p class="intro">One Arduino sketch and three Java classes. Each Java class has one job: talk to the port, understand the messages, or draw the window.</p>
+      <div class="tabs" role="tablist" aria-label="Source files">
+        <button role="tab" id="t0" aria-controls="p0">burglar_alarm.ino</button>
+        <button role="tab" id="t1" aria-controls="p1">BurglarAlarm.java</button>
+        <button role="tab" id="t2" aria-controls="p2">Protocol.java</button>
+        <button role="tab" id="t3" aria-controls="p3">SerialConnection.java</button>
+      </div>
+      <div class="codebox">
+        <div role="tabpanel" id="p0" aria-labelledby="t0">
+          <div class="meta"><span>Arduino C++ · 73 lines · state machine, sensor, LED and serial replies</span><button type="button" data-copy="c0">Copy</button></div>
+          <pre><code id="c0">const int PIR = 2, LED = 7;
+
+enum State { DISARMED, ARMED, ALARM };
+State state = DISARMED;
+char buffer[16];
+byte length = 0;
+unsigned long lastReport = 0, lastBlink = 0, testUntil = 0;
+bool high = false;
+
+void setup() {
+  pinMode(PIR, INPUT);
+  pinMode(LED, OUTPUT);
+  Serial.begin(9600);
+  Serial.println(&quot;READY&quot;);
+}
+
+void loop() {
+  readCommands();
+  if (state == ARMED &amp;&amp; digitalRead(PIR) == HIGH) {
+    state = ALARM;
+    report();
+  }
+  if (state == ALARM) blinkLed();
+  else digitalWrite(LED, millis() &lt; testUntil);
+  if (millis() - lastReport &gt;= 1000) report();
+}
+
+void report() {
+  lastReport = millis();
+  Serial.print(&quot;STATE:&quot;);
+  Serial.println(state == ALARM ? &quot;ALARM&quot; : state == ARMED ? &quot;ARMED&quot; : &quot;DISARMED&quot;);
+  Serial.print(&quot;MOTION:&quot;);
+  Serial.println(digitalRead(PIR));
+}
+
+// Fast LED blinking for the alarm, without delay()
+void blinkLed() {
+  if (millis() - lastBlink &gt;= 150) {
+    lastBlink = millis();
+    high = !high;
+    digitalWrite(LED, high);
+  }
+}
+
+void readCommands() {
+  while (Serial.available() &gt; 0) {
+    char c = Serial.read();
+    if (c == &#x27;\n&#x27;) {
+      buffer[length] = &#x27;\0&#x27;;
+      handle(buffer);
+      length = 0;
+    } else if (c != &#x27;\r&#x27; &amp;&amp; length &lt; sizeof(buffer) - 1) {
+      buffer[length++] = c;
+    }
+  }
+}
+
+void handle(const char *command) {
+  if (strcmp(command, &quot;ARM&quot;) == 0) {
+    if (state == DISARMED) state = ARMED;
+  } else if (strcmp(command, &quot;DISARM&quot;) == 0) {
+    state = DISARMED;
+    digitalWrite(LED, LOW);
+  } else if (strcmp(command, &quot;TEST&quot;) == 0) {
+    testUntil = millis() + 500;
+  } else {
+    Serial.println(&quot;ERR UNKNOWN_COMMAND&quot;);
+    return;
+  }
+  Serial.print(&quot;OK &quot;);
+  Serial.println(command);
+  report();
+}
+</code></pre>
+        </div>
+        <div role="tabpanel" id="p1" aria-labelledby="t1" hidden>
+          <div class="meta"><span>Java · 134 lines · Swing window, 4-second watchdog and log</span><button type="button" data-copy="c1">Copy</button></div>
+          <pre><code id="c1">import java.awt.*;
+import javax.swing.*;
+
+/** GUI layer. */
+public class BurglarAlarm {
+    private final SerialConnection serial = new SerialConnection();
+    private final JComboBox&lt;String&gt; ports = new JComboBox&lt;&gt;();
+    private final JButton refresh = new JButton(&quot;Refresh&quot;);
+    private final JButton connect = new JButton(&quot;Connect&quot;);
+    private final JButton arm = new JButton(&quot;ARM&quot;);
+    private final JButton disarm = new JButton(&quot;DISARM&quot;);
+    private final JButton test = new JButton(&quot;Test LED&quot;);
+    private final JLabel state = new JLabel(&quot;State: -&quot;, SwingConstants.CENTER);
+    private final JLabel motion = new JLabel(&quot;Motion: -&quot;, SwingConstants.CENTER);
+    private final JTextArea log = new JTextArea(10, 30);
+    private boolean connected = false;
+    private int session = 0;
+    private long lastMessage;
+
+    // If nothing arrives for 4 seconds: wrong port or unplugged cable
+    private final Timer watchdog = new Timer(1000, e -&gt; {
+        if (System.currentTimeMillis() - lastMessage &gt; 4000) {
+            disconnect(&quot;No data. Check the port and cable, then reconnect.&quot;);
+        }
+    });
+
+    private void createWindow() {
+        refresh.addActionListener(e -&gt; refreshPorts());
+        connect.addActionListener(e -&gt; {
+            if (connected) disconnect(&quot;Disconnected&quot;);
+            else connect();
+        });
+        arm.addActionListener(e -&gt; send(Protocol.ARM));
+        disarm.addActionListener(e -&gt; send(Protocol.DISARM));
+        test.addActionListener(e -&gt; send(Protocol.TEST));
+
+        JPanel top = new JPanel();
+        top.add(ports);
+        top.add(refresh);
+        top.add(connect);
+        JPanel controls = new JPanel();
+        for (JButton b : new JButton[]{arm, disarm, test}) controls.add(b);
+        JPanel north = new JPanel(new GridLayout(0, 1));
+        north.add(top);
+        north.add(controls);
+        north.add(state);
+        north.add(motion);
+        log.setEditable(false);
+
+        JFrame frame = new JFrame(&quot;Burglar Alarm&quot;);
+        frame.add(north, BorderLayout.NORTH);
+        frame.add(new JScrollPane(log), BorderLayout.CENTER);
+        frame.pack();
+        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        frame.setLocationRelativeTo(null);
+        refreshPorts();
+        setButtons(false);
+        frame.setVisible(true);
+    }
+
+    private void refreshPorts() {
+        ports.removeAllItems();
+        for (String name : SerialConnection.portNames()) ports.addItem(name);
+    }
+
+    private void connect() {
+        String name = (String) ports.getSelectedItem();
+        int current = ++session;
+        if (name == null || !serial.open(name,
+                line -&gt; SwingUtilities.invokeLater(() -&gt; receive(current, line)))) {
+            write(&quot;Cannot open port. Close other serial programs and press Refresh.&quot;);
+            return;
+        }
+        connected = true;
+        connect.setText(&quot;Disconnect&quot;);
+        ports.setEnabled(false);
+        refresh.setEnabled(false);
+        lastMessage = System.currentTimeMillis();
+        watchdog.start();
+        write(&quot;Connected to &quot; + name + &quot;, waiting for Arduino...&quot;);
+    }
+
+    private void disconnect(String reason) {
+        connected = false;
+        session++;
+        watchdog.stop();
+        serial.close();
+        connect.setText(&quot;Connect&quot;);
+        ports.setEnabled(true);
+        refresh.setEnabled(true);
+        setButtons(false);
+        state.setText(&quot;State: -&quot;);
+        state.setForeground(Color.BLACK);
+        motion.setText(&quot;Motion: -&quot;);
+        write(reason);
+    }
+
+    private void receive(int from, String line) {
+        if (from != session) return;
+        if (Protocol.isState(line)) {
+            String text = &quot;State: &quot; + line.substring(6);
+            if (line.endsWith(&quot;:ALARM&quot;) &amp;&amp; !text.equals(state.getText())) write(&quot;ALARM! Motion detected.&quot;);
+            state.setText(text);
+            state.setForeground(line.endsWith(&quot;:ALARM&quot;) ? Color.RED : Color.BLACK);
+        } else if (Protocol.isMotion(line)) {
+            motion.setText(line.endsWith(&quot;1&quot;) ? &quot;Motion: YES&quot; : &quot;Motion: no&quot;);
+        } else if (line.equals(&quot;READY&quot;) || line.startsWith(&quot;OK &quot;) || line.startsWith(&quot;ERR &quot;)) {
+            write(&quot;Arduino: &quot; + line);
+        } else {
+            write(&quot;Invalid message ignored: &quot; + line);
+            return;
+        }
+        lastMessage = System.currentTimeMillis();
+        setButtons(true);
+    }
+
+    private void send(String command) {
+        write(&quot;Sent: &quot; + command);
+        if (!serial.send(command)) disconnect(&quot;Send failed. Check the USB cable.&quot;);
+    }
+
+    private void write(String text) {
+        log.append(text + &quot;\n&quot;);
+        log.setCaretPosition(log.getDocument().getLength());
+    }
+
+    private void setButtons(boolean enabled) {
+        for (JButton b : new JButton[]{arm, disarm, test}) b.setEnabled(enabled);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -&gt; new BurglarAlarm().createWindow());
+    }
+}
+</code></pre>
+        </div>
+        <div role="tabpanel" id="p2" aria-labelledby="t2" hidden>
+          <div class="meta"><span>Java · 14 lines · command names and reply checks</span><button type="button" data-copy="c2">Copy</button></div>
+          <pre><code id="c2">/** Application logic: commands and the meaning of Arduino replies. */
+public class Protocol {
+    public static final String ARM = &quot;ARM&quot;;
+    public static final String DISARM = &quot;DISARM&quot;;
+    public static final String TEST = &quot;TEST&quot;;
+
+    public static boolean isState(String line) {
+        return line.matches(&quot;STATE:(DISARMED|ARMED|ALARM)&quot;);
+    }
+
+    public static boolean isMotion(String line) {
+        return line.matches(&quot;MOTION:[01]&quot;);
+    }
+}
+</code></pre>
+        </div>
+        <div role="tabpanel" id="p3" aria-labelledby="t3" hidden>
+          <div class="meta"><span>Java · 42 lines · opens the port, reads lines, sends commands</span><button type="button" data-copy="c3">Copy</button></div>
+          <pre><code id="c3">import com.fazecast.jSerialComm.SerialPort;
+import java.util.Scanner;
+import java.util.function.Consumer;
+
+/** Serial layer: opens, reads, writes and closes the COM port. */
+public class SerialConnection {
+    private SerialPort port;
+
+    public static String[] portNames() {
+        SerialPort[] all = SerialPort.getCommPorts();
+        String[] names = new String[all.length];
+        for (int i = 0; i &lt; all.length; i++) names[i] = all[i].getSystemPortName();
+        return names;
+    }
+
+    public boolean open(String name, Consumer&lt;String&gt; onLine) {
+        SerialPort opened = SerialPort.getCommPort(name);
+        opened.setBaudRate(9600);
+        opened.setComPortTimeouts(SerialPort.TIMEOUT_SCANNER, 0, 0);
+        if (!opened.openPort()) return false;
+        port = opened;
+        Thread reader = new Thread(() -&gt; {
+            try (Scanner in = new Scanner(opened.getInputStream())) {
+                while (in.hasNextLine()) onLine.accept(in.nextLine().trim());
+            }
+        });
+        reader.setDaemon(true);
+        reader.start();
+        return true;
+    }
+
+    public boolean send(String command) {
+        if (port == null) return false;
+        byte[] data = (command + &quot;\n&quot;).getBytes();
+        return port.writeBytes(data, data.length) == data.length;
+    }
+
+    public void close() {
+        if (port != null) port.closePort();
+        port = null;
+    }
+}
+</code></pre>
+        </div>
+      </div>
+      <ul class="dl">
+        <li><a href="code/burglar_alarm.ino" download>burglar_alarm.ino</a></li>
+        <li><a href="code/BurglarAlarm.java" download>BurglarAlarm.java</a></li>
+        <li><a href="code/Protocol.java" download>Protocol.java</a></li>
+        <li><a href="code/SerialConnection.java" download>SerialConnection.java</a></li>
+        <li><a href="code/burglar-alarm-project.zip" download>Everything as .zip</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="tint" id="protocol">
+    <div class="wrap">
+      <h2>Serial protocol</h2>
+      <p class="intro">The Arduino and the Java app talk at 9600 baud, one text message per line. Plain text keeps both programs short and makes the messages easy to read in the Serial Monitor.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Direction</th><th>Message</th><th>Meaning</th></tr></thead>
+          <tbody>
+            <tr><td>Java to Arduino</td><td><code>ARM</code> <code>DISARM</code> <code>TEST</code></td><td>Commands</td></tr>
+            <tr><td>Arduino to Java</td><td><code>READY</code></td><td>The board has started</td></tr>
+            <tr><td>Arduino to Java</td><td><code>STATE:DISARMED</code> <code>STATE:ARMED</code> <code>STATE:ALARM</code></td><td>Current alarm state</td></tr>
+            <tr><td>Arduino to Java</td><td><code>MOTION:0</code> <code>MOTION:1</code></td><td>Motion sensor reading</td></tr>
+            <tr><td>Arduino to Java</td><td><code>OK ARM</code></td><td>The command was carried out</td></tr>
+            <tr><td>Arduino to Java</td><td><code>ERR UNKNOWN_COMMAND</code></td><td>The board didn't recognise the input</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="testing">
+    <div class="wrap">
+      <h2>Test cases</h2>
+      <p class="intro">Each case below matches one branch of the code. The sketch never uses <code>delay()</code>, so the board keeps reading commands while the LED blinks and DISARM works immediately.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Action</th><th>Expected response</th></tr></thead>
+          <tbody>
+            <tr><td>Send <code>ARM</code> while disarmed</td><td><code>OK ARM</code>, then <code>STATE:ARMED</code></td></tr>
+            <tr><td>Movement in front of the sensor while armed</td><td><code>STATE:ALARM</code>, LED blinks, the app logs "ALARM! Motion detected."</td></tr>
+            <tr><td>Movement while disarmed</td><td>Only <code>MOTION:1</code> changes. The state stays <code>DISARMED</code>.</td></tr>
+            <tr><td>Send <code>DISARM</code></td><td><code>OK DISARM</code>, <code>STATE:DISARMED</code>, LED off</td></tr>
+            <tr><td>Send <code>TEST</code></td><td>LED lights for half a second</td></tr>
+            <tr><td>Send an unknown command</td><td><code>ERR UNKNOWN_COMMAND</code></td></tr>
+            <tr><td>Unplug the USB cable or pick the wrong port</td><td>The app disconnects after 4 seconds without data</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="tint" id="run">
+    <div class="wrap">
+      <h2>Run it yourself</h2>
+      <p class="intro">You need the Arduino IDE, a Java JDK and the <a href="https://fazecast.github.io/jSerialComm/">jSerialComm</a> library.</p>
+      <div class="steps">
+        <div class="step">
+          <h3>Upload the sketch</h3>
+          <p>Open <code>burglar_alarm.ino</code> in the Arduino IDE. Choose <em>Arduino UNO</em> and the port, click Upload, then close the Serial Monitor so the port is free.</p>
+        </div>
+        <div class="step">
+          <h3>Start the Java app</h3>
+          <p>Save the library as <code>java/jSerialComm.jar</code>. Then compile and run inside the <code>java</code> folder:</p>
+          <pre class="cmd">javac -cp jSerialComm.jar *.java
+java -cp "jSerialComm.jar;." BurglarAlarm</pre>
+          <p>On Mac or Linux use <code>:</code> instead of <code>;</code>.</p>
+        </div>
+        <div class="step">
+          <h3>Connect</h3>
+          <p>Pick the board's port, press Connect and wait for <code>READY</code> in the log.</p>
+        </div>
+        <div class="step">
+          <h3>Arm and trigger</h3>
+          <p>Press ARM, move in front of the sensor, then press DISARM to stop the alarm.</p>
+        </div>
+      </div>
+      <p class="note">Only one program can use the serial port at a time. If the app says it can't open the port, close the Arduino Serial Monitor and press Refresh.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Course project by Udaysingh Mahar, group 4240Z. Java Swing app with an Arduino UNO over USB serial.</span>
+    <a href="#top">Back to top</a>
+  </div>
+</footer>
+<script src="script.js"></script>
+</body>
+</html>
